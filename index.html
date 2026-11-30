@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>モンハンワイルズ図鑑 討伐＆周回時間 計算ツール</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
     --bg: #14100c;
@@ -397,6 +398,124 @@
     min-height: 1.2em;
     font-weight: 600;
   }
+
+  /* 撮影・OCRガイド枠モーダル */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 14px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .modal-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 18px;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .modal-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .frame-guide-note {
+    background: rgba(232, 163, 51, 0.14);
+    border: 1px solid rgba(232, 163, 51, 0.45);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    color: #ffe2a8;
+    margin-bottom: 12px;
+  }
+  .crop-stage {
+    position: relative;
+    width: 100%;
+    min-height: 220px;
+    max-height: 420px;
+    background: #100c08;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .crop-stage img {
+    max-width: 100%;
+    max-height: 420px;
+    display: block;
+    user-select: none;
+  }
+  .guide-box-overlay {
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    top: 22%;
+    height: 44%;
+    border: 2.5px dashed #ffd280;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+    border-radius: 8px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+  }
+  .guide-tag {
+    align-self: flex-start;
+    background: rgba(232, 163, 51, 0.92);
+    color: #19130b;
+    font-size: 0.74rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .guide-subtag {
+    align-self: flex-end;
+    background: rgba(20, 16, 12, 0.85);
+    color: #ffd280;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 210, 128, 0.5);
+  }
+  .ocr-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ocr-raw-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    white-space: pre-wrap;
+    max-height: 90px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
 </style>
 </head>
 <body>
@@ -404,11 +523,14 @@
   <header>
     <div>
       <h1>モンハンワイルズ図鑑 討伐＆周回時間 計算ツール</h1>
-      <div class="subtitle">完全オフライン動作・自動保存｜全34体初期値0スタート版</div>
+      <div class="subtitle">完全オフライン計算・自動保存｜全34体初期値0スタート版＋図鑑写真OCR自動入力</div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="cameraPhotoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+      <input id="galleryPhotoInput" type="file" accept="image/*" style="display:none;" />
       <input id="batchImgInput" type="file" accept="image/*" multiple style="display:none;" />
       <input id="singleImgInput" type="file" accept="image/*" style="display:none;" />
+      <button id="openOcrBtn" class="primary">写真から自動入力（ガイド枠）</button>
       <button id="batchImgBtn">画像を一括読み込み</button>
       <button id="clearTodayBtn">今日の選択を解除</button>
       <button id="resetBtn">初期データ（全0体）に戻す</button>
@@ -422,16 +544,16 @@
     </summary>
     <div class="guide-grid">
       <div class="guide-item">
-        <strong>1. 今日の周回を計算する</strong>
+        <strong>1. 写真から自動入力する（おすすめ）</strong>
+        「<strong>写真から自動入力（ガイド枠）</strong>」を押し、図鑑画面の<strong>モンスター名</strong>と<strong>狩猟数・捕獲数</strong>が点線枠に入るように写真を選ぶと自動読み取りします。捕獲数「<code>-----</code>」は自動で捕獲不可扱いになります。
+      </div>
+      <div class="guide-item">
+        <strong>2. 今日の周回を計算する</strong>
         「今日やる」にチェックを入れ、「1試合タイム（分 / 秒）」と「＋倒す数」を入力すると、上部に<strong>討伐予定合計</strong>と<strong>予定合計時間</strong>が自動計算されます。
       </div>
       <div class="guide-item">
-        <strong>2. 狩猟数・捕獲数を反映する</strong>
+        <strong>3. 狩猟数・捕獲数を反映する</strong>
         「＋倒す数」を入れたあと<strong>捕獲数へ反映</strong>（捕獲不可モンスターは<strong>狩猟数へ反映</strong>）を押すと、現在の数値にまとめて加算されます。
-      </div>
-      <div class="guide-item">
-        <strong>3. 写真・画像を読み込む</strong>
-        モンスター名のファイル名（例：<code>チャタカブラ.png</code>）の画像を<strong>画像を一括読み込み</strong>で選ぶか、各行のアイコン枠をクリックして個別に写真を選択するとブラウザ内に保存されます。
       </div>
       <div class="guide-item">
         <strong>4. テキストから一括変更する</strong>
@@ -516,6 +638,81 @@
   </section>
 </div>
 
+<!-- ガイド枠付き 写真OCR自動入力モーダル -->
+<div class="modal-backdrop" id="ocrModal" role="dialog" aria-modal="true" aria-labelledby="ocrModalTitle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title" id="ocrModalTitle">写真から自動入力（撮影ガイド枠）</div>
+      <button id="closeOcrBtn">閉じる</button>
+    </div>
+
+    <div class="frame-guide-note">
+      <strong>点線のガイド枠に「モンスター名」と「狩猟数・捕獲数」の行を収めてください。</strong><br />
+      枠の位置や上下サイズはスライダーで調整できます。捕獲数欄が「<code>-----</code>」のモンスターは自動で捕獲不可として扱います。
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <button id="pickCameraBtn" class="primary">カメラで撮影</button>
+      <button id="pickGalleryBtn">写真・画像を選ぶ</button>
+      <button id="runOcrBtn">枠内を読み取る</button>
+    </div>
+
+    <div class="crop-stage" id="cropStage">
+      <img id="ocrPreviewImg" alt="読み取り対象の画像" style="display:none;" />
+      <div class="guide-box-overlay" id="guideOverlay">
+        <span class="guide-tag">ここにモンスター名〜捕獲数を入れる</span>
+        <span class="guide-subtag">※狩猟数・捕獲数（-----可）を枠内に</span>
+      </div>
+      <div id="ocrEmptyHint" style="color:var(--muted); font-size:0.86rem; padding:20px; text-align:center;">
+        「カメラで撮影」または「写真・画像を選ぶ」を押して図鑑の画面を選択してください。
+      </div>
+    </div>
+
+    <div class="settings-grid" style="padding:10px 12px; margin-bottom:12px;">
+      <div class="field">
+        <label for="guideTopRange">ガイド枠 上位置（<span id="guideTopVal">22</span>%）</label>
+        <input id="guideTopRange" type="range" min="5" max="60" value="22" />
+      </div>
+      <div class="field">
+        <label for="guideHeightRange">ガイド枠 高さ（<span id="guideHeightVal">44</span>%）</label>
+        <input id="guideHeightRange" type="range" min="20" max="80" value="44" />
+      </div>
+    </div>
+
+    <div class="ocr-form-grid">
+      <div class="field">
+        <label for="ocrMonsterSelect">認識モンスター</label>
+        <select id="ocrMonsterSelect"></select>
+      </div>
+      <div class="field">
+        <label for="ocrHuntInput">狩猟数</label>
+        <input id="ocrHuntInput" type="number" min="0" placeholder="0" />
+      </div>
+      <div class="field">
+        <label for="ocrCapInput">捕獲数</label>
+        <input id="ocrCapInput" type="number" min="0" placeholder="0" />
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; color:#ffa9a6; cursor:pointer;">
+        <input id="ocrNoCapChk" type="checkbox" />
+        <span>捕獲不可（捕獲数「-----」・捕獲数反映なし）</span>
+      </label>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; color:var(--muted); cursor:pointer;">
+        <input id="ocrSaveIconChk" type="checkbox" checked />
+        <span>この写真をモンスターのアイコンにも保存</span>
+      </label>
+    </div>
+
+    <div class="ocr-raw-box" id="ocrRawText">OCR認識結果がここに表示されます。</div>
+
+    <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+      <button id="applyOcrBtn" class="primary">この内容で入力・反映する</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const STORAGE_KEY = "mhwilds_zukan_34_calc_v14_friend_zero";
 const IMG_STORAGE_KEY = "mhwilds_zukan_custom_images_friend_v1";
@@ -598,6 +795,7 @@ let state = loadState();
 let customImages = loadCustomImages();
 let currentFilter = "all";
 let singleTargetId = null;
+let currentOcrDataUrl = null;
 
 function createDefaultState() {
   return {
@@ -1020,6 +1218,233 @@ function render() {
   }
 }
 
+/* ガイド枠モーダル・OCR処理 */
+function initOcrMonsterSelect() {
+  const sel = document.getElementById("ocrMonsterSelect");
+  sel.innerHTML = state.monsters.map((m) => `<option value="${m.id}">${m.name}${m.noCap ? "（捕獲不可）" : ""}</option>`).join("");
+  sel.addEventListener("change", () => {
+    const mon = state.monsters.find((m) => m.id === sel.value);
+    if (!mon) return;
+    if (mon.noCap) {
+      document.getElementById("ocrNoCapChk").checked = true;
+      document.getElementById("ocrCapInput").value = "";
+      document.getElementById("ocrCapInput").disabled = true;
+    } else {
+      document.getElementById("ocrNoCapChk").checked = false;
+      document.getElementById("ocrCapInput").disabled = false;
+    }
+  });
+}
+
+function updateGuideBoxStyle() {
+  const topVal = Number(document.getElementById("guideTopRange").value) || 22;
+  const heightVal = Number(document.getElementById("guideHeightRange").value) || 44;
+  document.getElementById("guideTopVal").textContent = topVal;
+  document.getElementById("guideHeightVal").textContent = heightVal;
+  const overlay = document.getElementById("guideOverlay");
+  overlay.style.top = `${topVal}%`;
+  overlay.style.height = `${heightVal}%`;
+}
+
+function createCroppedGuideCanvas() {
+  const img = document.getElementById("ocrPreviewImg");
+  if (!img || !img.src || img.style.display === "none") return null;
+
+  const topPct = (Number(document.getElementById("guideTopRange").value) || 22) / 100;
+  const heightPct = (Number(document.getElementById("guideHeightRange").value) || 44) / 100;
+  const leftPct = 0.12;
+  const widthPct = 0.76;
+
+  const sx = Math.max(0, Math.floor(img.naturalWidth * leftPct));
+  const sy = Math.max(0, Math.floor(img.naturalHeight * topPct));
+  const sw = Math.max(10, Math.floor(img.naturalWidth * widthPct));
+  const sh = Math.max(10, Math.min(img.naturalHeight - sy, Math.floor(img.naturalHeight * heightPct)));
+
+  const canvas = document.createElement("canvas");
+  const scale = sw < 900 ? 2 : 1.5;
+  canvas.width = Math.floor(sw * scale);
+  canvas.height = Math.floor(sh * scale);
+
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+  // コントラストを強めてOCRの数字・文字認識を助ける
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const boosted = lum > 135 ? Math.min(255, (lum - 135) * 1.9 + 150) : Math.max(0, lum * 0.65);
+    d[i] = d[i + 1] = d[i + 2] = boosted;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+function parseOcrResultText(rawText) {
+  const norm = normalizeText(rawText);
+  const matchedMon = findMonsterByLine(norm);
+
+  // 捕獲数欄が "-----"（またはハイフン連続）かどうかの判定
+  const hasDashedCap = /捕獲数[^0-9\n]{0,12}-{2,}/.test(norm) || /-{4,}/.test(norm);
+
+  let huntVal = null;
+  let capVal = null;
+
+  const huntMatch = norm.match(/狩猟数[^0-9]*(\d{1,6})/);
+  if (huntMatch) huntVal = Number(huntMatch[1]);
+
+  const capMatch = norm.match(/捕獲数[^0-9\-]*(\d{1,6})/);
+  if (capMatch && !hasDashedCap) capVal = Number(capMatch[1]);
+
+  // ラベルが欠けた場合のフォールバック（数値が2つ並んでいるケース）
+  if (huntVal === null) {
+    const nums = [...norm.matchAll(/\b(\d{1,6})\b/g)].map((m) => Number(m[1]));
+    if (nums.length >= 1) huntVal = nums[0];
+    if (capVal === null && !hasDashedCap && nums.length >= 2) capVal = nums[1];
+  }
+
+  return {
+    mon: matchedMon,
+    hunt: huntVal,
+    cap: capVal,
+    isNoCap: Boolean(matchedMon && matchedMon.noCap) || hasDashedCap
+  };
+}
+
+async function runGuideOcr() {
+  const canvas = createCroppedGuideCanvas();
+  const rawBox = document.getElementById("ocrRawText");
+  if (!canvas) {
+    rawBox.textContent = "先に「カメラで撮影」または「写真・画像を選ぶ」から図鑑写真を選択してください。";
+    return;
+  }
+
+  rawBox.textContent = "ガイド枠内を読み取り中...（初回は認識データの読み込みに数秒かかります）";
+  try {
+    const worker = await Tesseract.createWorker("jpn+eng");
+    const ret = await worker.recognize(canvas);
+    await worker.terminate();
+
+    const text = ret.data && ret.data.text ? ret.data.text.trim() : "";
+    rawBox.textContent = text ? `【認識テキスト】\n${text}` : "文字を認識できませんでした。枠を調整して再試行するか、下の欄から直接入力してください。";
+
+    const parsed = parseOcrResultText(text);
+    const sel = document.getElementById("ocrMonsterSelect");
+    const noCapChk = document.getElementById("ocrNoCapChk");
+    const capInput = document.getElementById("ocrCapInput");
+    const huntInput = document.getElementById("ocrHuntInput");
+
+    if (parsed.mon) {
+      sel.value = parsed.mon.id;
+    }
+    if (parsed.hunt !== null) {
+      huntInput.value = parsed.hunt;
+    }
+
+    const finalNoCap = parsed.isNoCap || Boolean(parsed.mon && parsed.mon.noCap);
+    noCapChk.checked = finalNoCap;
+    if (finalNoCap) {
+      capInput.value = "";
+      capInput.disabled = true;
+    } else {
+      capInput.disabled = false;
+      if (parsed.cap !== null) {
+        capInput.value = parsed.cap;
+      }
+    }
+  } catch (err) {
+    rawBox.textContent = "オフライン環境や通信制限でOCR辞書を読み込めなかった可能性があります。下の欄に数値を入力して反映できます。";
+  }
+}
+
+async function handleOcrPhotoSelected(file) {
+  if (!file) return;
+  const dataUrl = await readFileAsDataUrl(file);
+  currentOcrDataUrl = dataUrl;
+  const img = document.getElementById("ocrPreviewImg");
+  img.src = dataUrl;
+  img.style.display = "block";
+  document.getElementById("ocrEmptyHint").style.display = "none";
+  await runGuideOcr();
+}
+
+document.getElementById("openOcrBtn").addEventListener("click", () => {
+  initOcrMonsterSelect();
+  updateGuideBoxStyle();
+  document.getElementById("ocrModal").classList.add("open");
+});
+
+document.getElementById("closeOcrBtn").addEventListener("click", () => {
+  document.getElementById("ocrModal").classList.remove("open");
+});
+
+document.getElementById("pickCameraBtn").addEventListener("click", () => {
+  document.getElementById("cameraPhotoInput").click();
+});
+
+document.getElementById("pickGalleryBtn").addEventListener("click", () => {
+  document.getElementById("galleryPhotoInput").click();
+});
+
+document.getElementById("cameraPhotoInput").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  await handleOcrPhotoSelected(file);
+  e.target.value = "";
+});
+
+document.getElementById("galleryPhotoInput").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  await handleOcrPhotoSelected(file);
+  e.target.value = "";
+});
+
+document.getElementById("guideTopRange").addEventListener("input", updateGuideBoxStyle);
+document.getElementById("guideHeightRange").addEventListener("input", updateGuideBoxStyle);
+document.getElementById("runOcrBtn").addEventListener("click", runGuideOcr);
+
+document.getElementById("ocrNoCapChk").addEventListener("change", (e) => {
+  const capInput = document.getElementById("ocrCapInput");
+  capInput.disabled = e.target.checked;
+  if (e.target.checked) capInput.value = "";
+});
+
+document.getElementById("applyOcrBtn").addEventListener("click", () => {
+  const id = document.getElementById("ocrMonsterSelect").value;
+  const mon = state.monsters.find((m) => m.id === id);
+  if (!mon) return;
+
+  const huntVal = document.getElementById("ocrHuntInput").value;
+  const capVal = document.getElementById("ocrCapInput").value;
+  const isNoCap = document.getElementById("ocrNoCapChk").checked || mon.noCap;
+  const saveIcon = document.getElementById("ocrSaveIconChk").checked;
+
+  if (huntVal !== "") {
+    mon.hunt = Math.max(0, Number(huntVal) || 0);
+  }
+  if (!isNoCap && capVal !== "") {
+    const nextCap = Math.max(0, Number(capVal) || 0);
+    mon.cap = nextCap;
+    if (huntVal === "") {
+      mon.hunt = Math.max(mon.hunt, nextCap);
+    }
+  }
+  if (isNoCap) {
+    mon.slay = mon.hunt;
+  }
+
+  if (saveIcon && currentOcrDataUrl) {
+    customImages[mon.id] = currentOcrDataUrl;
+    saveCustomImages();
+  }
+
+  state.customText = null;
+  saveState();
+  render();
+  document.getElementById("ocrModal").classList.remove("open");
+  document.getElementById("statusMsg").textContent = `${mon.name}のデータを写真から反映しました（狩猟数：${mon.hunt}体${isNoCap ? "・捕獲不可" : `／捕獲数：${mon.cap}体`}）。`;
+});
+
+/* 既存ボタン・入力イベント */
 document.getElementById("batchImgBtn").addEventListener("click", () => {
   document.getElementById("batchImgInput").click();
 });
