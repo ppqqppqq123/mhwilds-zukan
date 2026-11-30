@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>モンハンワイルズ図鑑 討伐＆周回時間 計算ツール</title>
+<style>
+  :root {
+    --bg: #14100c;
+    --panel: #1e1812;
+    --panel-2: #292118;
+    --panel-3: #352b20;
+    --ink: #f7efe2;
+    --muted: #cbbba2;
+    --accent: #e8a333;
+    --accent-hover: #f5b649;
+    --today-bg: rgba(94, 152, 88, 0.16);
+    --today-border: rgba(128, 198, 122, 0.55);
+    --danger: #df635e;
+    --border: rgba(247, 239, 226, 0.14);
+    --washi: #f4ecda;
+    --washi-ink: #1e170f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    background: linear-gradient(180deg, #19140f 0%, var(--bg) 100%);
+    color: var(--ink);
+    line-height: 1.55;
+    font-size: 14.5px;
+  }
+  .container {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 18px 20px 36px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.38rem;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .subtitle {
+    font-size: 0.86rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .guide-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+  }
+  .guide-box summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 0.96rem;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .guide-box summary::-webkit-details-marker { display: none; }
+  .guide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .guide-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .guide-item strong {
+    display: block;
+    color: var(--ink);
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+  }
+  .today-banner {
+    background: var(--today-bg);
+    border: 1px solid var(--today-border);
+    border-radius: 14px;
+    padding: 15px 18px;
+    margin-bottom: 14px;
+  }
+  .today-banner-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .today-title {
+    font-weight: 700;
+    color: #c9f2c5;
+    font-size: 1.05rem;
+  }
+  .today-meta-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .today-pill {
+    font-size: 0.92rem;
+    color: var(--ink);
+    background: rgba(20, 16, 12, 0.55);
+    border: 1px solid rgba(247, 239, 226, 0.16);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .today-pill strong {
+    color: var(--accent);
+  }
+  .today-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .today-chip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 0.88rem;
+  }
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  input, select, textarea, button {
+    font: inherit;
+  }
+  input[type="number"], input[type="text"], select {
+    background: var(--panel-2);
+    color: var(--ink);
+    border: 1px solid rgba(247, 239, 226, 0.18);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  input[type="number"]:focus, input[type="text"]:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  input.mini {
+    width: 72px;
+    padding: 6px 8px;
+    text-align: right;
+    font-weight: 600;
+  }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #79cf73;
+    cursor: pointer;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid rgba(247, 239, 226, 0.2);
+    background: var(--panel-2);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-weight: 700;
+    font-size: 0.86rem;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  button:hover {
+    background: var(--panel-3);
+    border-color: var(--accent);
+  }
+  button.primary {
+    background: var(--accent);
+    color: #19130b;
+    border-color: var(--accent);
+  }
+  button.primary:hover {
+    background: var(--accent-hover);
+  }
+  button.active-filter {
+    background: var(--accent);
+    color: #19130b;
+    border-color: var(--accent);
+  }
+  button.apply-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    background: rgba(232, 163, 51, 0.16);
+    border-color: rgba(232, 163, 51, 0.45);
+    color: #ffd280;
+  }
+  button.step-btn {
+    padding: 5px 7px;
+    font-size: 0.76rem;
+    background: var(--panel);
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 15px;
+  }
+  .stat-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .stat-value {
+    font-size: 1.22rem;
+    font-weight: 800;
+    color: var(--accent);
+    margin-top: 3px;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow-x: auto;
+    margin-bottom: 18px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1380px;
+    font-size: 0.9rem;
+  }
+  th, td {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+  }
+  th {
+    background: #241d16;
+    color: #ebd9bb;
+    font-size: 0.8rem;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    white-space: nowrap;
+  }
+  tr.is-today {
+    background: rgba(94, 152, 88, 0.12);
+  }
+  tr:hover {
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .mon-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .mon-icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 9px;
+    background: #15110d;
+    border: 1px solid rgba(232, 163, 51, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .mon-icon-box.sm {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    cursor: default;
+  }
+  .mon-icon-box img, .mon-icon-box svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mon-fallback {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .time-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .unit-lbl {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .target-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .no-cap-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(223, 99, 94, 0.18);
+    color: #ffa9a6;
+    border: 1px solid rgba(223, 99, 94, 0.45);
+    margin-left: 6px;
+  }
+  .copy-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .copy-hint {
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  textarea.washi {
+    width: 100%;
+    min-height: 360px;
+    background: var(--washi);
+    color: var(--washi-ink);
+    border: 1px solid rgba(30, 23, 15, 0.25);
+    border-radius: 10px;
+    padding: 14px;
+    line-height: 1.65;
+    font-weight: 500;
+  }
+  .status-msg {
+    font-size: 0.86rem;
+    color: #c9f2c5;
+    margin-top: 8px;
+    min-height: 1.2em;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>モンハンワイルズ図鑑 討伐＆周回時間 計算ツール</h1>
+      <div class="subtitle">完全オフライン動作・自動保存｜全34体初期値0スタート版</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="batchImgInput" type="file" accept="image/*" multiple style="display:none;" />
+      <input id="singleImgInput" type="file" accept="image/*" style="display:none;" />
+      <button id="batchImgBtn">画像を一括読み込み</button>
+      <button id="clearTodayBtn">今日の選択を解除</button>
+      <button id="resetBtn">初期データ（全0体）に戻す</button>
+    </div>
+  </header>
+
+  <details class="guide-box" open>
+    <summary>
+      <span>使い方ガイド（初めての方はこちらを確認）</span>
+      <span style="font-size:0.8rem; color:var(--muted);">クリックで開閉</span>
+    </summary>
+    <div class="guide-grid">
+      <div class="guide-item">
+        <strong>1. 今日の周回を計算する</strong>
+        「今日やる」にチェックを入れ、「1試合タイム（分 / 秒）」と「＋倒す数」を入力すると、上部に<strong>討伐予定合計</strong>と<strong>予定合計時間</strong>が自動計算されます。
+      </div>
+      <div class="guide-item">
+        <strong>2. 狩猟数・捕獲数を反映する</strong>
+        「＋倒す数」を入れたあと<strong>捕獲数へ反映</strong>（捕獲不可モンスターは<strong>狩猟数へ反映</strong>）を押すと、現在の数値にまとめて加算されます。
+      </div>
+      <div class="guide-item">
+        <strong>3. 写真・画像を読み込む</strong>
+        モンスター名のファイル名（例：<code>チャタカブラ.png</code>）の画像を<strong>画像を一括読み込み</strong>で選ぶか、各行のアイコン枠をクリックして個別に写真を選択するとブラウザ内に保存されます。
+      </div>
+      <div class="guide-item">
+        <strong>4. テキストから一括変更する</strong>
+        下のテキスト欄に「<code>チャタカブラ捕獲数 100体に変更</code>」や「<code>チャタカブラ 1試合30秒に変更</code>」と書いて<strong>テキストから変更を反映</strong>を押すと数値が更新されます。
+      </div>
+    </div>
+  </details>
+
+  <section class="today-banner" id="todayBanner"></section>
+
+  <section class="settings-grid">
+    <div class="field">
+      <label for="loadSupplementSec">ロード画面・アイテム補充等（1周あたり秒数）</label>
+      <input id="loadSupplementSec" type="number" min="0" step="1" value="35" />
+    </div>
+    <div class="field">
+      <label for="dailyRuns">1日の試合数（例：35）</label>
+      <input id="dailyRuns" type="number" min="1" step="1" value="35" />
+    </div>
+    <div class="field">
+      <label for="simMin">1日シミュレーション：1試合タイム（分）</label>
+      <input id="simMin" type="number" min="0" step="1" value="0" />
+    </div>
+    <div class="field">
+      <label for="simSec">1日シミュレーション：1試合タイム（秒）</label>
+      <input id="simSec" type="number" min="0" step="1" value="36" />
+    </div>
+  </section>
+
+  <section class="summary-grid" id="summaryGrid"></section>
+
+  <div class="toolbar">
+    <input id="searchBox" type="text" placeholder="モンスター名で検索..." />
+    <button id="showAllBtn" class="active-filter">すべて表示</button>
+    <button id="showTodayBtn">今日やるのみ</button>
+    <button id="showNoCapBtn">捕獲不可のみ</button>
+    <button id="showNoTimeBtn">1試合タイム未入力のみ</button>
+    <select id="sortSelect" aria-label="並び替え">
+      <option value="default">入力順（全34体）</option>
+      <option value="todayFirst">今日やるモンスターを先頭</option>
+      <option value="huntDesc">狩猟数が多い順</option>
+      <option value="capDesc">捕獲数が多い順</option>
+      <option value="nameAsc">名前順</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>今日やる</th>
+          <th>モンスター</th>
+          <th class="num">現在の狩猟数</th>
+          <th class="num">捕獲数</th>
+          <th>1試合タイム（分 / 秒）</th>
+          <th class="num">1周合計（補充込）</th>
+          <th class="num">＋倒す数</th>
+          <th class="num">＋倒す合計時間</th>
+          <th>捕獲数へ反映</th>
+          <th>目標数（変更・保存可）</th>
+          <th class="num">残り数</th>
+        </tr>
+      </thead>
+      <tbody id="monsterTbody"></tbody>
+    </table>
+  </div>
+
+  <section class="copy-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+      <strong>コピー用テキスト（メモやチャットへの貼り付け・一括数値変更に利用できます）</strong>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="applyTextBtn" class="primary">テキストから変更を反映（オフライン）</button>
+        <button id="restoreTemplateBtn">コピー用テンプレに戻す</button>
+        <button id="copyBtn">テキストをコピー</button>
+      </div>
+    </div>
+    <div class="copy-hint">
+      入力例：<code>チャタカブラ捕獲数 100体に変更</code> ／ <code>チャタカブラ 狩猟数 150体に変更</code> ／ <code>ケマトリス 目標数 1000体に変更</code> ／ <code>チャタカブラ 1試合30秒に変更</code>
+    </div>
+    <textarea id="copyOutput" class="washi"></textarea>
+    <div class="status-msg" id="statusMsg"></div>
+  </section>
+</div>
+
+<script>
+const STORAGE_KEY = "mhwilds_zukan_34_calc_v14_friend_zero";
+const IMG_STORAGE_KEY = "mhwilds_zukan_custom_images_friend_v1";
+
+const BUILTIN_SVG_ICONS = {
+  ajarakhan: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2b1c"/><path d="M12 48 C6 32, 14 14, 32 8 C50 14, 58 32, 52 48 L42 54 L22 54 Z" fill="#9c2c1c"/><path d="M20 22 L32 14 L44 22 L40 36 L24 36 Z" fill="#8e3b73"/><circle cx="26" cy="31" r="2.2" fill="#e6d44c"/><circle cx="38" cy="31" r="2.2" fill="#e6d44c"/></svg>`,
+  arkveld: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3b3123"/><circle cx="32" cy="32" r="24" fill="none" stroke="#cfd2d6" stroke-width="4" stroke-dasharray="7 4"/><path d="M20 20 L32 12 L44 20 L40 42 L24 42 Z" fill="#b8bcc2"/><path d="M24 28 L30 31 L24 33 Z" fill="#6b4ce6"/><path d="M40 28 L34 31 L40 33 Z" fill="#6b4ce6"/></svg>`,
+  kut_ku: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3b2f1f"/><path d="M8 24 L18 10 L24 28 L16 38 Z" fill="#c9ae74"/><path d="M34 10 L58 14 L52 32 L36 30 Z" fill="#b53b27"/><rect x="30" y="30" width="24" height="22" rx="3" fill="#b53b27"/></svg>`,
+  uth_duna: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#382d1e"/><path d="M8 14 Q20 12 24 34 L10 38 Z" fill="#8b95c9"/><path d="M56 14 Q44 12 40 34 L54 38 Z" fill="#8b95c9"/><path d="M16 52 Q18 22 32 20 Q46 22 48 52 Z" fill="#7c231b"/><ellipse cx="32" cy="42" rx="11" ry="11" fill="#5e4736"/></svg>`,
+  omega_planetes: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#382e20"/><circle cx="32" cy="38" r="17" fill="#232220" stroke="#b5b8bd" stroke-width="2"/><line x1="16" y1="38" x2="48" y2="38" stroke="#e3c824" stroke-width="3"/><path d="M20 14 Q32 6 44 14 L40 24 L24 24 Z" fill="#232220"/></svg>`,
+  gravios: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#382f21"/><path d="M10 22 L18 10 L22 24 L42 8 L48 20 L58 26 L52 50 L14 52 L16 36 Z" fill="#a5a39b"/><path d="M22 44 L46 42 L44 48 L22 49 Z" fill="#6d6b45"/></svg>`,
+  quematrice: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M10 26 L14 10 L20 22 L28 8 L32 24 L24 38 L12 36 Z" fill="#c9472c"/><rect x="38" y="10" width="18" height="44" rx="4" fill="#52697a"/><path d="M10 52 L48 36 L52 44 L14 56 Z" fill="#c9472c"/></svg>`,
+  gypceros: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3b2f1f"/><rect x="28" y="4" width="14" height="8" fill="#7c201a"/><path d="M20 14 L32 14 L30 28 L20 26 Z" fill="#c9a73b"/><path d="M32 12 L46 14 L42 46 L22 54 L18 42 L32 34 Z" fill="#3c5366"/></svg>`,
+  gore_magala: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#382e20"/><path d="M16 14 Q38 4 54 24 Q58 44 42 54 L14 52 Q8 36 16 14 Z" fill="#1d1b24"/><path d="M8 14 L18 16 L14 24 Z" fill="#591426"/></svg>`,
+  gogmazios: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#382d1f"/><path d="M12 18 L28 10 L30 22 L24 34 L34 52 L16 52 L14 34 Z" fill="#1d2c33"/><path d="M10 50 Q28 42 54 52 L50 56 L10 56 Z" fill="#9e3218"/></svg>`,
+  xu_wu: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><circle cx="32" cy="30" r="14" fill="#232220"/><path d="M8 16 Q16 6 26 14 L18 28 Z" fill="#232220" stroke="#c7a832" stroke-width="2"/><path d="M56 16 Q48 6 38 14 L46 28 Z" fill="#232220" stroke="#c7a832" stroke-width="2"/></svg>`,
+  jin_dahad: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#392e1f"/><path d="M12 18 L18 4 L22 20 M20 18 L27 5 L29 22 M28 20 L37 8 L36 24" stroke="#b58938" stroke-width="4" fill="none"/><path d="M36 42 L58 14 L52 44 L60 56 L28 56 Z" fill="#22313b"/></svg>`,
+  seregios: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M12 24 Q14 8 28 6 Q46 8 52 24 L42 52 L24 56 L16 42 Z" fill="#9c2c1c"/><path d="M34 14 L54 18 L42 46 L30 42 Z" fill="#b89236"/></svg>`,
+  zoh_shia: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M14 50 C4 34, 8 12, 26 6 C20 18, 20 34, 26 48 Z" fill="#9ea3ad"/><path d="M50 50 C60 34, 56 12, 38 6 C44 18, 44 34, 38 48 Z" fill="#9ea3ad"/><polygon points="32,18 37,32 32,46 27,32" fill="#cfd3dc"/></svg>`,
+  mizutsune: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M12 20 L22 8 L24 24 L36 10 L34 26 L44 18 L34 32 L18 32 Z" fill="#c78294"/><path d="M10 52 Q26 36 54 44 Q46 58 18 56 Z" fill="#462d59"/></svg>`,
+  chatacabra: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M10 54 L10 14 Q32 6 54 14 L54 54 L42 54 L42 36 L22 36 L22 54 Z" fill="#2d7a56"/><circle cx="24" cy="20" r="2.2" fill="#e6c42e"/><circle cx="40" cy="20" r="2.2" fill="#e6c42e"/><path d="M16 32 L16 48 L48 48 L48 32 L42 36 L22 36 Z" fill="#d9d0be"/></svg>`,
+  doshaguma: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M10 48 C8 22, 20 8, 32 8 C44 8, 56 22, 54 48 L46 54 L18 54 Z" fill="#a67726"/><ellipse cx="23" cy="26" rx="6" ry="9" fill="#241614"/><ellipse cx="41" cy="26" rx="6" ry="9" fill="#241614"/><path d="M20 48 C22 32, 42 32, 44 48 L38 56 L26 56 Z" fill="#7d2521"/></svg>`,
+  blangonga: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3b3021"/><path d="M12 52 C12 20, 22 6, 32 6 C42 6, 52 20, 52 52 Z" fill="#c9c6be"/><ellipse cx="32" cy="20" rx="7" ry="12" fill="#3f334d"/><line x1="8" y1="30" x2="56" y2="38" stroke="#a64428" stroke-width="3"/></svg>`,
+  nu_udra: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M24 14 Q32 8 40 14 L36 32 L28 32 Z" fill="#b8c427"/><path d="M18 14 C6 14, 6 32, 18 32 C8 36, 8 54, 22 54" fill="none" stroke="#363d28" stroke-width="6"/><path d="M46 14 C58 14, 58 32, 46 32 C56 36, 56 54, 42 54" fill="none" stroke="#363d28" stroke-width="6"/></svg>`,
+  nerscylla: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><polygon points="32,4 26,24 38,24" fill="#6b72b5"/><path d="M10 38 L22 20 L42 20 L54 38 L42 42 L22 42 Z" fill="#2c2a38"/><circle cx="29" cy="36" r="2.2" fill="#25b8e8"/><circle cx="35" cy="36" r="2.2" fill="#25b8e8"/></svg>`,
+  balahara: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M14 26 L22 10 L30 26 L22 36 Z" fill="#465361"/><path d="M28 14 Q52 10 54 32 Q54 48 36 52 L28 44 Q42 40 42 28 Q42 18 28 20 Z" fill="#3a4552"/></svg>`,
+  congalala: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3b2f1f"/><path d="M12 14 L26 6 L22 22 Z" fill="#687a38"/><path d="M12 52 C10 24, 24 12, 34 12 L52 18 L52 52 Z" fill="#c47e92"/><ellipse cx="48" cy="12" rx="7" ry="5" fill="#2e5e8a"/></svg>`,
+  hirabami: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M6 26 Q18 6 32 10 Q46 6 58 26 Q42 36 32 30 Q22 36 6 26 Z" fill="#8b4d96"/><polygon points="32,22 28,34 36,34" fill="#463254"/></svg>`,
+  rompopolo: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><circle cx="14" cy="30" r="8" fill="#3c384a"/><circle cx="26" cy="30" r="8" fill="#3c384a"/><circle cx="14" cy="30" r="3.5" fill="#489eb8"/><circle cx="26" cy="30" r="3.5" fill="#489eb8"/><path d="M24 16 Q52 8 54 34 Q54 54 28 56" fill="none" stroke="#3c384a" stroke-width="7"/></svg>`,
+  lagiacrus: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M6 16 L24 12 L28 24 L14 26 L12 22 L6 22 Z" fill="#2c638c"/><path d="M24 16 Q42 16 42 54 L32 54 Q32 28 22 26 Z" fill="#d4c7ab"/><path d="M36 16 L52 18 L48 54 L40 54 L42 26 L34 24 Z" fill="#2c638c"/></svg>`,
+  rathian: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M18 14 Q44 4 56 22 Q44 34 26 30 Z" fill="#52783b"/><path d="M24 28 Q52 24 52 54 L22 54 Z" fill="#52783b"/><path d="M44 26 L54 28 L48 54 L40 54 Z" fill="#cfc5ad"/></svg>`,
+  labana: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><circle cx="32" cy="22" r="16" fill="#a82424"/><ellipse cx="26" cy="38" rx="4" ry="6" fill="#dedad2"/><ellipse cx="38" cy="38" rx="4" ry="6" fill="#dedad2"/><ellipse cx="27" cy="50" rx="4" ry="6" fill="#dedad2"/><ellipse cx="37" cy="50" rx="4" ry="6" fill="#dedad2"/></svg>`,
+  rathalos: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M16 12 Q44 4 58 22 Q44 36 24 32 Z" fill="#b53322"/><path d="M22 32 Q50 28 50 54 L20 54 Z" fill="#b53322"/><path d="M14 52 L48 50 L48 56 L14 56 Z" fill="#233242"/></svg>`,
+  rey_dau: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M10 10 C4 32, 10 50, 24 58 C14 44, 12 28, 16 14 Z" fill="#4a438a"/><path d="M54 10 C60 32, 54 50, 40 58 C50 44, 52 28, 48 14 Z" fill="#4a438a"/><polygon points="32,12 24,32 32,38 40,32" fill="#c9b824"/></svg>`,
+  g_arkveld: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3b3123"/><circle cx="32" cy="32" r="24" fill="none" stroke="#9ea4c9" stroke-width="4" stroke-dasharray="7 4"/><path d="M20 20 L32 12 L44 20 L40 42 L24 42 Z" fill="#a8acc2"/></svg>`,
+  g_anjanath: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M24 22 L38 6 L42 22 L54 10 L48 26 L24 26 Z" fill="#4761a6"/><path d="M6 28 L26 26 L26 38 L8 38 Z" fill="#cfd3dc"/><path d="M28 28 L52 28 L46 54 L30 54 Z" fill="#6d7480"/></svg>`,
+  g_odogaron: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M6 12 L24 16 L54 14 Q58 28 46 34 L22 28 L12 20 Z" fill="#292736"/><path d="M26 30 L50 32 L46 54 L28 54 Z" fill="#686d9e"/></svg>`,
+  g_doshaguma: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M10 48 C8 22, 20 8, 32 8 C44 8, 56 22, 54 48 L46 54 L18 54 Z" fill="#9599b3"/><path d="M20 48 C22 32, 42 32, 44 48 L38 56 L26 56 Z" fill="#6e353d"/></svg>`,
+  g_rathalos: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" fill="#3a2f20"/><path d="M16 12 Q44 4 58 22 Q44 36 24 32 Z" fill="#635561"/><path d="M22 32 Q50 28 50 54 L20 54 Z" fill="#635561"/><path d="M14 52 L48 50 L48 56 L14 56 Z" fill="#232938"/></svg>`
+};
+
+const INITIAL_DATA = [
+  { id: "chatacabra", name: "チャタカブラ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "quematrice", name: "ケマトリス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "labana", name: "ラバラ・バリナ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "congalala", name: "ババコンガ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "balahara", name: "バーラハーラ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "doshaguma", name: "ドシャグマ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "uth_duna", name: "ウズ・トゥナ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "rompopolo", name: "ププロポル", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "rey_dau", name: "レ・ダウ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "nerscylla", name: "ネルスキュラ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "hirabami", name: "ヒラバミ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "ajarakhan", name: "アジャラカン", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "xu_wu", name: "シーウー", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "g_odogaron", name: "護竜オドガロン亜種", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "jin_dahad", name: "ジン・ダハド", hunt: 0, cap: 0, slay: 0, noCap: true, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "g_rathalos", name: "護竜リオレウス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "g_doshaguma", name: "護竜ドシャグマ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "nu_udra", name: "ヌ・エグドラ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "g_arkveld", name: "護竜アルシュベルド", hunt: 0, cap: 0, slay: 0, noCap: true, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "zoh_shia", name: "ゾ・シア", hunt: 0, cap: 0, slay: 0, noCap: true, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "kut_ku", name: "イャンクック", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "gypceros", name: "ゲリョス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "rathian", name: "リオレイア", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "g_anjanath", name: "護竜アンジャナフ亜種", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "mizutsune", name: "タマミツネ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "arkveld", name: "アルシュベルド", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "gore_magala", name: "ゴア・マガラ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "blangonga", name: "ドドブランゴ", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "gravios", name: "グラビモス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "rathalos", name: "リオレウス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "seregios", name: "セルレギオス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "lagiacrus", name: "ラギアクルス", hunt: 0, cap: 0, slay: 0, noCap: false, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "omega_planetes", name: "オメガ・プラネテス", hunt: 0, cap: 0, slay: 0, noCap: true, min: "", sec: "", addCount: "", targetTotal: "", today: false },
+  { id: "gogmazios", name: "ゴグマジオス", hunt: 0, cap: 0, slay: 0, noCap: true, min: "", sec: "", addCount: "", targetTotal: "", today: false }
+];
+
+let state = loadState();
+let customImages = loadCustomImages();
+let currentFilter = "all";
+let singleTargetId = null;
+
+function createDefaultState() {
+  return {
+    loadSupplementSec: 35,
+    dailyRuns: 35,
+    simMin: 0,
+    simSec: 36,
+    sortBy: "default",
+    customText: null,
+    monsters: structuredClone(INITIAL_DATA)
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultState();
+    return { ...createDefaultState(), ...JSON.parse(raw) };
+  } catch {
+    return createDefaultState();
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function loadCustomImages() {
+  try {
+    const raw = localStorage.getItem(IMG_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCustomImages() {
+  try {
+    localStorage.setItem(IMG_STORAGE_KEY, JSON.stringify(customImages));
+  } catch {
+    alert("ブラウザの保存容量上限に達したため一部画像を保存できませんでした。");
+  }
+}
+
+function renderIconHtml(mon, isSmall = false) {
+  const sizeClass = isSmall ? "mon-icon-box sm" : "mon-icon-box";
+  if (customImages[mon.id]) {
+    return `<span class="${sizeClass}" data-img-id="${mon.id}" title="${mon.name}（クリックで写真・画像を変更）"><img src="${customImages[mon.id]}" alt="${mon.name}" /></span>`;
+  }
+  if (BUILTIN_SVG_ICONS[mon.id]) {
+    return `<span class="${sizeClass}" data-img-id="${mon.id}" title="${mon.name}（クリックで写真・画像を変更）">${BUILTIN_SVG_ICONS[mon.id]}</span>`;
+  }
+  return `<span class="${sizeClass}" data-img-id="${mon.id}" title="${mon.name}（クリックで写真・画像を追加）"><span class="mon-fallback">${mon.name.slice(0, 2)}</span></span>`;
+}
+
+function getMatchSec(m) {
+  const hasMin = m.min !== "" && m.min !== null && m.min !== undefined;
+  const hasSec = m.sec !== "" && m.sec !== null && m.sec !== undefined;
+  if (!hasMin && !hasSec) return null;
+  return (Number(m.min) || 0) * 60 + (Number(m.sec) || 0);
+}
+
+function fmtDetailedHMS(totalSec) {
+  const s = Math.max(0, Math.round(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}時間${m}分${rem}秒`;
+  if (m > 0) return `${m}分${rem}秒`;
+  return `${rem}秒`;
+}
+
+function buildCopyText() {
+  const out = ["モンハンワイルズ図鑑 討伐", "", "モンスター名", ""];
+  for (const m of state.monsters) {
+    const capLabel = m.noCap ? "捕獲不可" : `捕獲数${m.cap}体`;
+    out.push(`・${m.name}`);
+    out.push(`現在の狩猟数${m.hunt}体 ${capLabel}`);
+    out.push("1試合");
+    out.push("");
+  }
+  return out.join("\n").trimEnd();
+}
+
+function normalizeText(str) {
+  return str
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[ \s]+/g, " ")
+    .trim();
+}
+
+function findMonsterByLine(line) {
+  const sortedByLen = [...state.monsters].sort((a, b) => b.name.length - a.name.length);
+  for (const m of sortedByLen) {
+    if (line.includes(m.name)) return m;
+  }
+  const cleanLine = line.replace(/^[・\-\*]\s*/, "");
+  for (const m of sortedByLen) {
+    const prefix = cleanLine.split(/(?:の|捕獲数|狩猟数|目標|1試合|\d)/)[0].trim();
+    if (prefix && (m.name.includes(prefix) || prefix.includes(m.name))) {
+      return m;
+    }
+  }
+  return null;
+}
+
+function applyOfflineTextCommands(rawText) {
+  const lines = rawText.split(/\r?\n/).map((l) => normalizeText(l)).filter(Boolean);
+  const updatedLogs = [];
+
+  for (const line of lines) {
+    const mon = findMonsterByLine(line);
+    if (!mon) continue;
+
+    const capMatch = line.match(/捕獲数[^0-9\-]*(\d+)/);
+    if (capMatch && !mon.noCap) {
+      const nextCap = Math.max(0, Number(capMatch[1]));
+      const prevCap = Number(mon.cap) || 0;
+      const diff = nextCap - prevCap;
+      mon.cap = nextCap;
+      mon.hunt = Math.max(0, (Number(mon.hunt) || 0) + diff);
+      updatedLogs.push(`${mon.name}：捕獲数 ${nextCap}体（狩猟数 ${mon.hunt}体）`);
+      continue;
+    }
+
+    const huntMatch = line.match(/狩猟数[^0-9\-]*(\d+)/);
+    if (huntMatch) {
+      const nextHunt = Math.max(0, Number(huntMatch[1]));
+      mon.hunt = nextHunt;
+      if (mon.noCap) mon.slay = nextHunt;
+      updatedLogs.push(`${mon.name}：狩猟数 ${nextHunt}体`);
+      continue;
+    }
+
+    const targetMatch = line.match(/目標[^0-9\-]*(\d+)/);
+    if (targetMatch) {
+      const nextTarget = Math.max(0, Number(targetMatch[1]));
+      mon.targetTotal = nextTarget;
+      updatedLogs.push(`${mon.name}：目標数 ${nextTarget}体`);
+      continue;
+    }
+
+    const timeMatch = line.match(/1試合[^0-9]*(?:(\d+)\s*分)?\s*(?:(\d+)\s*秒)?/);
+    if (timeMatch && (timeMatch[1] !== undefined || timeMatch[2] !== undefined)) {
+      const mVal = timeMatch[1] !== undefined ? Number(timeMatch[1]) : 0;
+      const sVal = timeMatch[2] !== undefined ? Number(timeMatch[2]) : 0;
+      mon.min = mVal;
+      mon.sec = sVal;
+      updatedLogs.push(`${mon.name}：1試合 ${mVal}分${sVal}秒`);
+    }
+  }
+
+  return updatedLogs;
+}
+
+function matchMonsterByFileName(fileName) {
+  const base = fileName.replace(/\.[^.]+$/, "").replace(/[_\-]/g, " ").trim();
+  const sorted = [...state.monsters].sort((a, b) => b.name.length - a.name.length);
+  for (const m of sorted) {
+    const cleanName = m.name.replace(/[・\s]/g, "");
+    const cleanBase = base.replace(/[・\s]/g, "");
+    if (cleanBase.includes(cleanName) || cleanName.includes(cleanBase)) {
+      return m;
+    }
+  }
+  return null;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateFilterButtons() {
+  document.getElementById("showAllBtn").classList.toggle("active-filter", currentFilter === "all");
+  document.getElementById("showTodayBtn").classList.toggle("active-filter", currentFilter === "today");
+  document.getElementById("showNoCapBtn").classList.toggle("active-filter", currentFilter === "noCap");
+  document.getElementById("showNoTimeBtn").classList.toggle("active-filter", currentFilter === "noTime");
+}
+
+function renderTodayBanner() {
+  const todayList = state.monsters.filter((m) => !!m.today);
+  const banner = document.getElementById("todayBanner");
+
+  if (todayList.length === 0) {
+    banner.innerHTML = `
+      <div class="today-banner-top">
+        <div class="today-title">今日やるモンスター：未選択</div>
+        <div class="today-meta-stack">
+          <div class="today-pill">予定合計時間：<strong>0秒</strong></div>
+          <div class="today-pill">討伐予定合計：<strong>0体</strong></div>
+        </div>
+      </div>
+      <div class="subtitle">表の「今日やる」にチェックを入れて「＋倒す数」を入力すると、討伐予定合計と予定合計時間が表示されます。</div>
+    `;
+    return;
+  }
+
+  let plannedCount = 0;
+  let plannedSec = 0;
+  let hasTimeCount = 0;
+
+  const chips = todayList.map((m) => {
+    const addNum = m.addCount !== "" && m.addCount !== null ? Math.max(0, Number(m.addCount) || 0) : 0;
+    const matchSec = getMatchSec(m);
+    const cycleSec = matchSec === null ? null : matchSec + (Number(state.loadSupplementSec) || 0);
+    const itemSec = (addNum > 0 && cycleSec !== null) ? cycleSec * addNum : null;
+
+    plannedCount += addNum;
+    if (itemSec !== null) {
+      plannedSec += itemSec;
+      hasTimeCount += 1;
+    }
+
+    const detail = addNum > 0
+      ? `＋${addNum}体${itemSec !== null ? `（${fmtDetailedHMS(itemSec)}）` : ""}`
+      : "予定数未入力";
+
+    return `
+      <div class="today-chip">
+        ${renderIconHtml(m, true)}
+        <span><strong>${m.name}</strong>：${detail}</span>
+      </div>
+    `;
+  }).join("");
+
+  const totalTimeLabel = hasTimeCount > 0 ? fmtDetailedHMS(plannedSec) : "タイム未入力";
+
+  banner.innerHTML = `
+    <div class="today-banner-top">
+      <div class="today-title">今日やるモンスター（${todayList.length}体選択中｜予定合計：${plannedCount.toLocaleString()}体）</div>
+      <div class="today-meta-stack">
+        <div class="today-pill">予定合計時間：<strong>${totalTimeLabel}</strong></div>
+        <div class="today-pill">討伐予定合計：<strong>${plannedCount.toLocaleString()}体</strong></div>
+      </div>
+    </div>
+    <div class="today-chips">${chips}</div>
+  `;
+}
+
+function render() {
+  document.getElementById("loadSupplementSec").value = state.loadSupplementSec;
+  document.getElementById("dailyRuns").value = state.dailyRuns;
+  document.getElementById("simMin").value = state.simMin;
+  document.getElementById("simSec").value = state.simSec;
+  document.getElementById("sortSelect").value = state.sortBy;
+  updateFilterButtons();
+  renderTodayBanner();
+
+  const totalHunt = state.monsters.reduce((s, m) => s + (Number(m.hunt) || 0), 0);
+  const totalCap = state.monsters.reduce((s, m) => s + (m.noCap ? 0 : (Number(m.cap) || 0)), 0);
+  const todaySelectedCount = state.monsters.filter((m) => !!m.today).length;
+
+  const simSingle = (Number(state.simMin) || 0) * 60 + (Number(state.simSec) || 0);
+  const simCycle = simSingle + (Number(state.loadSupplementSec) || 0);
+  const simDaily = simCycle * (Number(state.dailyRuns) || 0);
+
+  document.getElementById("summaryGrid").innerHTML = `
+    <div class="stat-card"><div class="stat-label">登録モンスター数</div><div class="stat-value">${state.monsters.length}体</div></div>
+    <div class="stat-card"><div class="stat-label">総狩猟数（合計）</div><div class="stat-value">${totalHunt.toLocaleString()}体</div></div>
+    <div class="stat-card"><div class="stat-label">総捕獲数</div><div class="stat-value">${totalCap.toLocaleString()}体</div></div>
+    <div class="stat-card"><div class="stat-label">今日やる選択数</div><div class="stat-value">${todaySelectedCount}体</div></div>
+    <div class="stat-card"><div class="stat-label">1日${state.dailyRuns}試合（補充${state.loadSupplementSec}秒込）</div><div class="stat-value">${fmtDetailedHMS(simDaily)}</div></div>
+  `;
+
+  const query = document.getElementById("searchBox").value.trim();
+  let list = state.monsters.filter((m) => {
+    if (query && !m.name.includes(query)) return false;
+    if (currentFilter === "today") return !!m.today;
+    if (currentFilter === "noCap") return !!m.noCap;
+    if (currentFilter === "noTime") return getMatchSec(m) === null;
+    return true;
+  });
+
+  if (state.sortBy === "todayFirst") list.sort((a, b) => Number(!!b.today) - Number(!!a.today));
+  else if (state.sortBy === "huntDesc") list.sort((a, b) => b.hunt - a.hunt);
+  else if (state.sortBy === "capDesc") list.sort((a, b) => b.cap - a.cap);
+  else if (state.sortBy === "nameAsc") list.sort((a, b) => a.name.localeCompare(b.name, "ja"));
+
+  const tbody = document.getElementById("monsterTbody");
+  tbody.innerHTML = list.map((m) => {
+    const matchSec = getMatchSec(m);
+    const cycleSec = matchSec === null ? null : matchSec + (Number(state.loadSupplementSec) || 0);
+
+    const hasAdd = m.addCount !== "" && m.addCount !== null && m.addCount !== undefined;
+    const addNum = hasAdd ? Math.max(0, Number(m.addCount) || 0) : 0;
+    const addTotalSec = (!hasAdd || cycleSec === null) ? null : cycleSec * addNum;
+
+    const hasTarget = m.targetTotal !== "" && m.targetTotal !== null && m.targetTotal !== undefined;
+    const remTotal = hasTarget ? Math.max(0, (Number(m.targetTotal) || 0) - (Number(m.hunt) || 0)) : null;
+
+    const applyLabel = m.noCap ? "狩猟数へ反映" : "捕獲数へ反映";
+
+    return `
+      <tr class="${m.today ? "is-today" : ""}">
+        <td>
+          <input type="checkbox" ${m.today ? "checked" : ""} data-today-id="${m.id}" aria-label="${m.name}を今日やる" />
+        </td>
+        <td>
+          <div class="mon-cell">
+            ${renderIconHtml(m, false)}
+            <div><strong>${m.name}</strong>${m.noCap ? '<span class="no-cap-badge">捕獲不可</span>' : ""}</div>
+          </div>
+        </td>
+        <td class="num"><input class="mini" type="number" min="0" value="${m.hunt}" data-id="${m.id}" data-field="hunt" /></td>
+        <td class="num">${m.noCap ? "-" : `<input class="mini" type="number" min="0" value="${m.cap}" data-id="${m.id}" data-field="cap" />`}</td>
+        <td>
+          <span class="time-inline">
+            <input class="mini" type="number" min="0" placeholder="分" value="${m.min}" data-id="${m.id}" data-field="min" /><span class="unit-lbl">分</span>
+            <input class="mini" type="number" min="0" max="59" placeholder="秒" value="${m.sec}" data-id="${m.id}" data-field="sec" /><span class="unit-lbl">秒</span>
+          </span>
+        </td>
+        <td class="num">${cycleSec === null ? "-" : fmtDetailedHMS(cycleSec)}</td>
+        <td class="num"><input class="mini" type="number" min="0" placeholder="＋数" value="${m.addCount}" data-id="${m.id}" data-field="addCount" /></td>
+        <td class="num">${addTotalSec === null ? "-" : fmtDetailedHMS(addTotalSec)}</td>
+        <td><button class="apply-btn" data-apply-id="${m.id}">${applyLabel}</button></td>
+        <td>
+          <span class="target-inline">
+            <input class="mini" type="number" min="0" placeholder="目標" value="${m.targetTotal}" data-id="${m.id}" data-field="targetTotal" />
+            <button class="step-btn" data-step-id="${m.id}" data-step="500">+500</button>
+            <button class="step-btn" data-step-id="${m.id}" data-step="1000">+1000</button>
+          </span>
+        </td>
+        <td class="num">${remTotal === null ? "-" : `残り${remTotal.toLocaleString()}体`}</td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll(".mon-icon-box[data-img-id]").forEach((box) => {
+    box.addEventListener("click", () => {
+      singleTargetId = box.dataset.imgId;
+      document.getElementById("singleImgInput").click();
+    });
+  });
+
+  tbody.querySelectorAll("input[data-today-id]").forEach((chk) => {
+    chk.addEventListener("change", (e) => {
+      const id = e.target.dataset.todayId;
+      const mon = state.monsters.find((item) => item.id === id);
+      if (!mon) return;
+      mon.today = e.target.checked;
+      saveState();
+      render();
+    });
+  });
+
+  tbody.querySelectorAll("input[data-id]").forEach((el) => {
+    el.addEventListener("change", (e) => {
+      const id = e.target.dataset.id;
+      const field = e.target.dataset.field;
+      const mon = state.monsters.find((item) => item.id === id);
+      if (!mon) return;
+
+      if (field === "min" || field === "sec" || field === "addCount" || field === "targetTotal") {
+        mon[field] = e.target.value === "" ? "" : Math.max(0, Number(e.target.value));
+      } else if (field === "cap") {
+        const prevCap = Number(mon.cap) || 0;
+        const nextCap = Math.max(0, Number(e.target.value) || 0);
+        const diffCap = nextCap - prevCap;
+        mon.cap = nextCap;
+        mon.hunt = Math.max(0, (Number(mon.hunt) || 0) + diffCap);
+      } else if (field === "hunt") {
+        const nextHunt = Math.max(0, Number(e.target.value) || 0);
+        mon.hunt = nextHunt;
+        mon.slay = mon.noCap ? nextHunt : Math.max(0, nextHunt - (Number(mon.cap) || 0));
+      }
+
+      state.customText = null;
+      saveState();
+      render();
+    });
+  });
+
+  tbody.querySelectorAll("button[data-apply-id]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const id = e.target.dataset.applyId;
+      const mon = state.monsters.find((item) => item.id === id);
+      if (!mon) return;
+      const inc = Math.max(0, Number(mon.addCount) || 0);
+      if (inc <= 0) return;
+
+      if (mon.noCap) {
+        mon.hunt = (Number(mon.hunt) || 0) + inc;
+        mon.slay = mon.hunt;
+      } else {
+        mon.cap = (Number(mon.cap) || 0) + inc;
+        mon.hunt = (Number(mon.hunt) || 0) + inc;
+      }
+
+      mon.addCount = "";
+      state.customText = null;
+      saveState();
+      render();
+    });
+  });
+
+  tbody.querySelectorAll("button[data-step-id]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const id = e.target.dataset.stepId;
+      const step = Number(e.target.dataset.step) || 0;
+      const mon = state.monsters.find((item) => item.id === id);
+      if (!mon) return;
+      const hasCurrent = mon.targetTotal !== "" && mon.targetTotal !== null && mon.targetTotal !== undefined;
+      const base = hasCurrent ? Math.max(0, Number(mon.targetTotal) || 0) : 0;
+      mon.targetTotal = base + step;
+      saveState();
+      render();
+    });
+  });
+
+  const copyEl = document.getElementById("copyOutput");
+  if (state.customText === null) {
+    copyEl.value = buildCopyText();
+  } else if (copyEl.value !== state.customText) {
+    copyEl.value = state.customText;
+  }
+}
+
+document.getElementById("batchImgBtn").addEventListener("click", () => {
+  document.getElementById("batchImgInput").click();
+});
+
+document.getElementById("batchImgInput").addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (files.length === 0) return;
+  let matched = 0;
+
+  for (const file of files) {
+    const mon = matchMonsterByFileName(file.name);
+    if (!mon) continue;
+    const dataUrl = await readFileAsDataUrl(file);
+    customImages[mon.id] = dataUrl;
+    matched += 1;
+  }
+
+  saveCustomImages();
+  render();
+  document.getElementById("statusMsg").textContent = `${matched}体の写真・画像を読み込み保存しました。`;
+  e.target.value = "";
+});
+
+document.getElementById("singleImgInput").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file || !singleTargetId) return;
+  const mon = state.monsters.find((m) => m.id === singleTargetId);
+  const dataUrl = await readFileAsDataUrl(file);
+  customImages[singleTargetId] = dataUrl;
+  saveCustomImages();
+  render();
+  if (mon) {
+    document.getElementById("statusMsg").textContent = `${mon.name}の写真・画像を保存しました。`;
+  }
+  singleTargetId = null;
+  e.target.value = "";
+});
+
+document.getElementById("loadSupplementSec").addEventListener("input", (e) => {
+  state.loadSupplementSec = Math.max(0, Number(e.target.value) || 0);
+  saveState();
+  render();
+});
+document.getElementById("dailyRuns").addEventListener("input", (e) => {
+  state.dailyRuns = Math.max(1, Number(e.target.value) || 1);
+  saveState();
+  render();
+});
+document.getElementById("simMin").addEventListener("input", (e) => {
+  state.simMin = Math.max(0, Number(e.target.value) || 0);
+  saveState();
+  render();
+});
+document.getElementById("simSec").addEventListener("input", (e) => {
+  state.simSec = Math.max(0, Number(e.target.value) || 0);
+  saveState();
+  render();
+});
+document.getElementById("sortSelect").addEventListener("change", (e) => {
+  state.sortBy = e.target.value;
+  saveState();
+  render();
+});
+document.getElementById("searchBox").addEventListener("input", render);
+
+document.getElementById("showAllBtn").addEventListener("click", () => {
+  currentFilter = "all";
+  render();
+});
+document.getElementById("showTodayBtn").addEventListener("click", () => {
+  currentFilter = "today";
+  render();
+});
+document.getElementById("showNoCapBtn").addEventListener("click", () => {
+  currentFilter = "noCap";
+  render();
+});
+document.getElementById("showNoTimeBtn").addEventListener("click", () => {
+  currentFilter = "noTime";
+  render();
+});
+
+document.getElementById("clearTodayBtn").addEventListener("click", () => {
+  state.monsters.forEach((m) => { m.today = false; });
+  saveState();
+  render();
+});
+
+document.getElementById("copyOutput").addEventListener("input", (e) => {
+  state.customText = e.target.value;
+  saveState();
+});
+
+document.getElementById("applyTextBtn").addEventListener("click", () => {
+  const raw = document.getElementById("copyOutput").value;
+  const logs = applyOfflineTextCommands(raw);
+  const statusEl = document.getElementById("statusMsg");
+  if (logs.length === 0) {
+    statusEl.textContent = "反映できる変更行が見つかりませんでした（「チャタカブラ捕獲数 100体に変更」のように入力してください）。";
+    return;
+  }
+  state.customText = null;
+  saveState();
+  render();
+  statusEl.textContent = `オフライン反映完了：${logs.join(" / ")}`;
+});
+
+document.getElementById("restoreTemplateBtn").addEventListener("click", () => {
+  state.customText = null;
+  saveState();
+  render();
+  document.getElementById("statusMsg").textContent = "現在の数値をもとにコピー用テンプレを更新しました。";
+});
+
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  const val = document.getElementById("copyOutput").value;
+  try {
+    await navigator.clipboard.writeText(val);
+    alert("コピーしました！");
+  } catch {
+    document.getElementById("copyOutput").select();
+    document.execCommand("copy");
+    alert("コピーしました！");
+  }
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (!confirm("全34体の初期データ（すべて0）に戻しますか？（保存した写真・画像もリセットされます）")) return;
+  state = createDefaultState();
+  customImages = {};
+  saveState();
+  saveCustomImages();
+  render();
+  document.getElementById("statusMsg").textContent = "初期データ（すべて0）に戻しました。";
+});
+
+render();
+</script>
+</body>
+</html>
