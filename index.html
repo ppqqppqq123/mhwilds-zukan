@@ -466,8 +466,8 @@
   }
   .guide-box-overlay {
     position: absolute;
-    left: 12%;
-    right: 12%;
+    left: 8%;
+    right: 8%;
     top: 22%;
     height: 44%;
     border: 2.5px dashed #ffd280;
@@ -1252,8 +1252,8 @@ function createCroppedGuideCanvas() {
 
   const topPct = (Number(document.getElementById("guideTopRange").value) || 22) / 100;
   const heightPct = (Number(document.getElementById("guideHeightRange").value) || 44) / 100;
-  const leftPct = 0.12;
-  const widthPct = 0.76;
+  const leftPct = 0.08;
+  const widthPct = 0.84;
 
   const sx = Math.max(0, Math.floor(img.naturalWidth * leftPct));
   const sy = Math.max(0, Math.floor(img.naturalHeight * topPct));
@@ -1261,20 +1261,19 @@ function createCroppedGuideCanvas() {
   const sh = Math.max(10, Math.min(img.naturalHeight - sy, Math.floor(img.naturalHeight * heightPct)));
 
   const canvas = document.createElement("canvas");
-  const scale = sw < 900 ? 2 : 1.5;
+  const scale = 2.5;
   canvas.width = Math.floor(sw * scale);
   canvas.height = Math.floor(sh * scale);
 
   const ctx = canvas.getContext("2d");
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-  // コントラストを強めてOCRの数字・文字認識を助ける
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const d = imgData.data;
   for (let i = 0; i < d.length; i += 4) {
     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    const boosted = lum > 135 ? Math.min(255, (lum - 135) * 1.9 + 150) : Math.max(0, lum * 0.65);
-    d[i] = d[i + 1] = d[i + 2] = boosted;
+    const val = lum < 128 ? 0 : 255;
+    d[i] = d[i + 1] = d[i + 2] = val;
   }
   ctx.putImageData(imgData, 0, 0);
   return canvas;
@@ -1284,7 +1283,6 @@ function parseOcrResultText(rawText) {
   const norm = normalizeText(rawText);
   const matchedMon = findMonsterByLine(norm);
 
-  // 捕獲数欄が "-----"（またはハイフン連続）かどうかの判定
   const hasDashedCap = /捕獲数[^0-9\n]{0,12}-{2,}/.test(norm) || /-{4,}/.test(norm);
 
   let huntVal = null;
@@ -1296,7 +1294,6 @@ function parseOcrResultText(rawText) {
   const capMatch = norm.match(/捕獲数[^0-9\-]*(\d{1,6})/);
   if (capMatch && !hasDashedCap) capVal = Number(capMatch[1]);
 
-  // ラベルが欠けた場合のフォールバック（数値が2つ並んでいるケース）
   if (huntVal === null) {
     const nums = [...norm.matchAll(/\b(\d{1,6})\b/g)].map((m) => Number(m[1]));
     if (nums.length >= 1) huntVal = nums[0];
@@ -1319,14 +1316,15 @@ async function runGuideOcr() {
     return;
   }
 
-  rawBox.textContent = "ガイド枠内を読み取り中...（初回は認識データの読み込みに数秒かかります）";
+  rawBox.textContent = "ガイド枠内を読み取り中...（数秒かかります）";
   try {
     const worker = await Tesseract.createWorker("jpn+eng");
+    await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK });
     const ret = await worker.recognize(canvas);
     await worker.terminate();
 
     const text = ret.data && ret.data.text ? ret.data.text.trim() : "";
-    rawBox.textContent = text ? `【認識テキスト】\n${text}` : "文字を認識できませんでした。枠を調整して再試行するか、下の欄から直接入力してください。";
+    rawBox.textContent = text ? `【認識テキスト】\n${text}` : "文字を認識できませんでした。枠を狭めて再試行するか、下の欄から直接入力してください。";
 
     const parsed = parseOcrResultText(text);
     const sel = document.getElementById("ocrMonsterSelect");
@@ -1353,7 +1351,7 @@ async function runGuideOcr() {
       }
     }
   } catch (err) {
-    rawBox.textContent = "オフライン環境や通信制限でOCR辞書を読み込めなかった可能性があります。下の欄に数値を入力して反映できます。";
+    rawBox.textContent = "OCR処理に失敗しました。下の欄に数値を入力して反映できます。";
   }
 }
 
